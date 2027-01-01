@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Alkohol-Tracker">
+<title>Alkohol-Tracker</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f1;--card:#fff;--ink:#17302f;--mut:#566b69;--line:#cbd6d4;--acc:#17605c;--on:#fff;--fill:#c77d0a;--warn:#8f2d1d}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d1d;--card:#182a2a;--ink:#e6efed;--mut:#9db2af;--line:#35494a;--acc:#7fd0c6;--on:#0f1d1d;--fill:#eda735;--warn:#ffab9c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:460px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+h1{font-size:27px;line-height:1.2;margin:2px 0 16px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:18px;margin:0}
+p{margin:0}
+.mut{color:var(--mut);font-size:15px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.choice button{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px 8px 14px;font-weight:600}
+.choice svg{display:block;width:52px;height:60px;margin:0 auto 8px}
+.choice button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--on)}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.link{color:var(--acc);font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:10px 0;min-height:44px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line);margin:8px 0 14px;padding:14px 0;gap:12px}
+.stats b{display:block;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;line-height:1.3;color:var(--mut);display:block}
+.nav button{width:44px;height:44px;font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.wd{font-size:13px;color:var(--mut);padding:4px 0}
+.day{padding:5px 0 4px;border-radius:10px;border:2px solid transparent;font-size:13px;min-height:54px;font-variant-numeric:tabular-nums}
+.day svg{display:block;width:21px;height:24px;margin:2px auto 0}
+.day.today{font-weight:800}
+.day.sel{border-color:var(--acc);background:var(--card)}
+.day:disabled{opacity:.4;cursor:default}
+.dot{display:block;width:5px;height:5px;border-radius:50%;background:var(--line);margin:11px auto 0}
+button:disabled{opacity:.35;cursor:default}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px}
+.legend span{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
+.legend svg{width:18px;height:21px}.legend .dot{margin:0}
+details{margin-top:20px;border-top:1px solid var(--line)}
+summary{padding:14px 0;cursor:pointer;font-weight:600}
+textarea{width:100%;height:110px;margin:12px 0 8px;padding:10px;font:16px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btns button{border:1px solid var(--acc);color:var(--acc);border-radius:10px;padding:10px 14px;min-height:44px}
+#msg{min-height:24px;margin-top:10px}
+#warn{color:var(--warn);border:1px solid;border-radius:12px;padding:10px 12px;font-size:15px;margin-bottom:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p id="warn" role="alert" hidden>Hier kann die App nichts dauerhaft speichern. Öffne sie in Safari oder Chrome, sonst sind deine Einträge nach dem Schließen weg.</p>
+<p class="mut" id="date"></p>
+<h1 id="question"></h1>
+<div class="choice">
+<button id="no"></button>
+<button id="yes"></button>
+</div>
+<div class="row"><button class="link" id="clear">Eintrag löschen</button><button class="link" id="back">Zurück zu heute</button></div>
+
+<section class="stats" aria-label="Auswertung">
+<div><b id="streak"></b><span id="streakL"></span></div>
+<div><b id="mon"></b><span id="monL"></span></div>
+<div><b id="yr"></b><span id="yrL"></span></div>
+</section>
+
+<section aria-label="Kalender">
+<div class="row nav"><button id="prev" aria-label="Voriger Monat">‹</button><h2 id="title" aria-live="polite"></h2><button id="next" aria-label="Nächster Monat">›</button></div>
+<div class="grid" id="cal"></div>
+<div class="legend" id="legend"></div>
+</section>
+
+<details>
+<summary>Daten sichern</summary>
+<p class="mut">Deine Einträge liegen nur in diesem Browser. Kopiere den Text ab und zu in eine Notiz. Zum Wiederherstellen fügst du ihn hier ein.</p>
+<textarea id="io" aria-label="Sicherungstext" spellcheck="false" autocapitalize="off"></textarea>
+<div class="btns"><button id="copy">Sicherung kopieren</button><button id="load">Aus Text wiederherstellen</button></div>
+<p id="msg" class="mut" role="status"></p>
+</details>
+</main>
+<script>
+"use strict";
+const KEY="alkohol-tracker-v1", $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const key=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c)};
+const fmt=(d,o)=>d.toLocaleDateString("de-DE",o);
+const glass=full=>`<svg viewBox="0 0 28 32" aria-hidden="true">${full?'<path d="M5.6 10h16.8l-1.7 18H7.3z" fill="var(--fill)"/>':""}<path d="M4 3h20l-2.6 26H6.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const valid=o=>{
+  if(!o||typeof o!=="object"||Array.isArray(o))return null;
+  const r={};
+  for(const[k,v]of Object.entries(o)){
+    if(!/^\d{4}-\d\d-\d\d$/.test(k)||key(parse(k))!==k||(v!==0&&v!==1))return null;
+    r[k]=v;
+  }
+  return r;
+};
+let data={}, today=key(new Date()), sel=today, view=parse(today.slice(0,8)+"01");
+function read(){try{data=valid(JSON.parse(localStorage.getItem(KEY)||"{}"))||{}}catch(e){$("warn").hidden=false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){$("warn").hidden=false}}
+read();
+try{localStorage.setItem(KEY+"-test","1");localStorage.removeItem(KEY+"-test")}catch(e){$("warn").hidden=false}
+try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
+
+function streak(){
+  const d=parse(today);
+  if(!(today in data))d.setDate(d.getDate()-1);
+  let n=0;
+  while(data[key(d)]===0){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function count(prefix){
+  const v=Object.entries(data).filter(([k])=>k.startsWith(prefix)&&k<=today).map(e=>e[1]);
+  return v.filter(x=>x===0).length+"/"+v.length;
+}
+function render(){
+  const isT=sel===today, d=parse(sel);
+  $("date").textContent=fmt(d,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  $("question").textContent=isT?"Hast du heute Alkohol getrunken?":"Hast du an diesem Tag Alkohol getrunken?";
+  $("no").setAttribute("aria-pressed",data[sel]===0);
+  $("yes").setAttribute("aria-pressed",data[sel]===1);
+  $("clear").style.visibility=sel in data?"visible":"hidden";
+  $("back").style.visibility=isT?"hidden":"visible";
+  const s=streak();
+  $("streak").textContent=s;
+  $("streakL").textContent=(s===1?"Tag":"Tage")+" in Folge ohne Alkohol";
+  const y=view.getFullYear(), m=view.getMonth(), p=y+"-"+pad(m+1)+"-";
+  $("mon").textContent=count(p);
+  $("monL").textContent="alkoholfreie Tage im "+fmt(view,{month:"long"});
+  $("yr").textContent=count(y+"-");
+  $("yrL").textContent="alkoholfreie Tage "+y;
+  $("title").textContent=fmt(view,{month:"long",year:"numeric"});
+  $("next").disabled=p>=today.slice(0,8);
+  let h=["Mo","Di","Mi","Do","Fr","Sa","So"].map(w=>`<div class="wd">${w}</div>`).join("");
+  h+="<div></div>".repeat((view.getDay()+6)%7);
+  for(let i=1,n=new Date(y,m+1,0).getDate();i<=n;i++){
+    const k=p+pad(i), v=data[k];
+    const st=v===0?"kein Alkohol":v===1?"Alkohol getrunken":"kein Eintrag";
+    h+=`<button class="day${k===today?" today":""}${k===sel?" sel":""}" data-k="${k}" ${k>today?"disabled":""} aria-pressed="${k===sel}" aria-label="${fmt(parse(k),{day:"numeric",month:"long"})}, ${st}">${i}${v===undefined?'<i class="dot"></i>':glass(v)}</button>`;
+  }
+  $("cal").innerHTML=h;
+}
+function set(v){if(v===null)delete data[sel];else data[sel]=v;save();render()}
+function toToday(){sel=today;view=parse(today.slice(0,8)+"01");render()}
+$("no").innerHTML=glass(0)+"Nein";
+$("yes").innerHTML=glass(1)+"Ja";
+$("legend").innerHTML=`<span>${glass(0)}kein Alkohol</span><span>${glass(1)}getrunken</span><span><i class="dot"></i>kein Eintrag</span>`;
+$("no").onclick=()=>set(0);
+$("yes").onclick=()=>set(1);
+$("clear").onclick=()=>set(null);
+$("back").onclick=toToday;
+const move=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1);render()};
+$("prev").onclick=()=>move(-1);
+$("next").onclick=()=>move(1);
+$("cal").onclick=e=>{const b=e.target.closest("[data-k]");if(b&&!b.disabled){sel=b.dataset.k;render();$("cal").querySelector(".sel").focus({preventScroll:true})}};
+$("copy").onclick=async()=>{
+  const t=$("io");t.value=JSON.stringify(data);
+  try{await navigator.clipboard.writeText(t.value);$("msg").textContent="Kopiert."}
+  catch(e){t.focus();t.select();$("msg").textContent="Text ist markiert. Bitte von Hand kopieren."}
+};
+$("load").onclick=()=>{
+  let o=null;try{o=valid(JSON.parse($("io").value))}catch(e){}
+  if(!o){$("msg").textContent="Das ist keine gültige Sicherung. Deine Einträge sind unverändert.";return}
+  data={...data,...o};save();render();
+  const n=Object.keys(o).length;
+  $("msg").textContent=n+(n===1?" Eintrag":" Einträge")+" übernommen.";
+};
+// Tageswechsel, wenn die App im Hintergrund offen blieb
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)return;
+  const n=key(new Date());
+  if(n!==today){today=n;toToday()}
+});
+window.addEventListener("storage",e=>{if(e.key===KEY){read();render()}});
+render();
+</script>
+</body>
+</html>
